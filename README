@@ -1,0 +1,106 @@
+# Simple Network Driver for xv6
+
+This repository contains a CS 461 Operating Systems final project: a simple network-driver core implemented inside xv6-64 and tested in QEMU.
+
+The project adds a small xv6 kernel driver called `simplenet`. It now talks to QEMU's emulated Intel e1000 network card through PCI discovery, MMIO registers, and hardware descriptor rings. It also builds simple Ethernet, ARP, IPv4, and UDP frames so the demo shows both the operating-system driver path and a small amount of real packet format work.
+
+## What the Project Covers
+
+- xv6 kernel module structure
+- A new user-to-kernel syscall path through `nettest`
+- TX ring for outgoing packets
+- RX ring for incoming packets
+- QEMU Intel e1000 PCI discovery
+- MMIO register programming for transmit and receive descriptor rings
+- Simple Ethernet, ARP, IPv4, and UDP frame construction
+- Spinlock-protected shared driver state
+- Packet validation and drop counters
+- e1000 interrupt hook through `simplenetintr()`
+- QEMU/xv6 shell demo through the `nettest` user program
+
+## Important Files
+
+```text
+simplenet.c        Kernel driver implementation
+simplenet.h        Driver constants, structs, and function declarations
+sys_simplenet.c    System call wrapper for the driver self-test
+nettest.c          User program that runs inside the xv6 shell
+Makefile           Builds simplenet.o, sys_simplenet.o, and _nettest
+syscall.h          Adds SYS_nettest
+syscall.c          Registers sys_nettest in the syscall table
+user.h             Adds the user-space nettest prototype
+usys.S             Adds the syscall stub
+main.c             Calls simplenetinit() during kernel startup
+```
+
+## How It Works
+
+The driver has two layers of rings:
+
+- xv6 software rings that track packets and driver statistics
+- e1000 hardware descriptor rings that QEMU's NIC reads and writes through MMIO
+
+During startup, `simplenetinit()` scans PCI configuration space for the Intel e1000 device, maps its MMIO BAR into the xv6 kernel address space, sets a local MAC address, initializes TX/RX descriptors, enables transmit and receive control registers, and hooks IRQ 11. The self-test sends an ARP request and a UDP/IPv4 frame through the e1000 transmit path, then verifies the receive path, counters, and interrupt hook from the xv6 shell.
+
+## Build
+
+On macOS, use the plain `C` locale so xv6's Perl build scripts work correctly:
+
+```bash
+env LC_ALL=C LANG=C make clean
+env LC_ALL=C LANG=C make
+```
+
+## Run in QEMU
+
+```bash
+env LC_ALL=C LANG=C make qemu-nox
+```
+
+Inside the xv6 shell, run:
+
+```text
+nettest
+```
+
+Expected output:
+
+```text
+simplenet xv6 self-test passed
+```
+
+To quit QEMU in `qemu-nox`, press:
+
+```text
+Ctrl-a x
+```
+
+## Demo Script
+
+```bash
+env LC_ALL=C LANG=C make clean
+env LC_ALL=C LANG=C make
+env LC_ALL=C LANG=C make qemu-nox
+```
+
+Then inside xv6:
+
+```text
+nettest
+```
+
+You should see:
+
+```text
+simplenet xv6 self-test passed
+```
+
+## Scope and Limitations
+
+This project is fully integrated into xv6 and runs in QEMU with an emulated Intel e1000 NIC. It demonstrates how a network driver is structured in the kernel, how PCI/MMIO hardware setup works, how descriptor rings are managed, how locking protects driver state, and how a user program reaches the driver through a syscall.
+
+It intentionally remains educational. It includes minimal Ethernet, ARP, IPv4, and UDP frame construction, but it does not implement sockets, TCP, routing, DNS, a full ARP cache, a reusable IP stack, or a production network stack.
+
+## Original xv6 Credit
+
+This project is based on xv6-64, a 64-bit port of MIT's xv6 used in UIC's Operating Systems curriculum. xv6 is a teaching operating system inspired by Unix Version 6.
